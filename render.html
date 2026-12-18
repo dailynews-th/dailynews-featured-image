@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="th">
+<meta charset="utf-8">
+<title>NewsCover Render API</title>
+<!-- No UI. Loads the NewsCover app (index.html?render=1) in a hidden frame so the cover is drawn by exactly the
+     same code and the same TPL as the page the team uses. See README › Render API. -->
+<style>html,body{margin:0;background:#fff}iframe{position:absolute;left:0;top:0;width:1440px;height:900px;border:0;visibility:hidden}</style>
+<iframe id="nc" src="index.html?render=1" title="NewsCover" aria-hidden="true" tabindex="-1"></iframe>
+<script>
+(() => {
+  const frame = document.getElementById("nc");
+  const ready = new Promise((res, rej) => {
+    const t0 = Date.now();
+    (function poll() {
+      const w = frame.contentWindow, api = w && w.__ncRenderAPI;
+      if (api) return api.templateHash.then(h => res({ api, h }));
+      if (Date.now() - t0 > 30000) return rej(new Error("render frame did not start"));
+      setTimeout(poll, 50);
+    })();
+  });
+  window.NewsCoverRender = {
+    version: null, templateHash: null,
+    ready: ready.then(({ api, h }) => { window.NewsCoverRender.version = api.version; window.NewsCoverRender.templateHash = h; return true; }),
+    async render(opts) {
+      const { api } = await ready;
+      // a relative image URL is resolved here (same origin), not inside the frame
+      if (opts && typeof opts.image === "string" && !/^(data:|blob:)/.test(opts.image)) opts = { ...opts, image: new URL(opts.image, location.href).href };
+      return api.render(opts);
+    },
+  };
+})();
+</script>
