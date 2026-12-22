@@ -2,7 +2,6 @@
 import base64, functools, hashlib, http.server, io, os, socketserver, threading
 import pytest
 from PIL import Image
-from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 IMGS = ["tests/img/p0.jpg", "tests/img/p1.jpg", "tests/img/p2.jpg"]
@@ -18,14 +17,6 @@ def base():
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     yield f"http://127.0.0.1:{srv.server_address[1]}"
     srv.shutdown()
-
-
-@pytest.fixture(scope="session")
-def browser():
-    with sync_playwright() as p:
-        b = p.chromium.launch()
-        yield b
-        b.close()
 
 
 def open_render(browser, base):
@@ -146,3 +137,63 @@ def test_app_unchanged(browser, base):
         out.append((shot, hashlib.md5(data).hexdigest(), len(data)))
         ctx.close()
     assert out[0] == out[1], out
+
+
+# ---- v1.17.3 ----
+ASSETS = "**/{web_overlay,web_line,logo_white}.png"
+
+
+def fresh(browser, base, handler, pattern=ASSETS):
+    ctx = browser.new_context(service_workers="block")
+    pg = ctx.new_page()
+    pg.route(pattern, handler)
+    pg.goto(base + "/render.html", wait_until="commit")
+    pg.wait_for_function("window.NewsCoverRender")
+    return pg, ctx
+
+
+def test_waits_for_template_assets(browser, base, rpage):
+    """first render on a slow connection = the same cover as on a warm page (logo, line and gradient included)."""
+    want = render(rpage, image=IMGS[0], headline=HEADS[0])["jpegBase64"]
+    held = []
+    pg, ctx = fresh(browser, base, lambda r: held.append(r))
+    pg.evaluate("o => { window.p = NewsCoverRender.render(o); p.then(() => window.done = 1); }", {"image": IMGS[0], "headline": HEADS[0]})
+    pg.wait_for_timeout(2500)
+    assert pg.evaluate("window.done") is None, "answered before the template images arrived"
+    assert len(held) == 3
+    for r in held:
+        r.continue_()
+    got = pg.evaluate("window.p")
+    ctx.close()
+    assert got["ok"] and got["jpegBase64"] == want
+
+
+def test_missing_template_asset_is_an_error_then_recovers(browser, base, rpage):
+    want = render(rpage, image=IMGS[0], headline=HEADS[0])["jpegBase64"]
+    down = {"v": True}
+    pg, ctx = fresh(browser, base, lambda r: r.abort() if down["v"] else r.continue_())
+    r = render(pg, image=IMGS[0], headline=HEADS[0])
+    assert r["ok"] is False and r["error"] == "image_load_failed" and r["detail"].startswith("template:"), r
+    down["v"] = False
+    r = render(pg, image=IMGS[0], headline=HEADS[0])
+    ctx.close()
+    assert r["ok"] and r["jpegBase64"] == want
+
+
+def test_missing_font_is_an_error(browser, base):
+    pg, ctx = fresh(browser, base, lambda r: r.abort(), "**/Kanit-SemiBold.ttf")
+    r = render(pg, image=IMGS[0], headline=HEADS[0])
+    ctx.close()
+    assert r["ok"] is False and r["error"] == "image_load_failed" and r["detail"].startswith("template:"), r
+
+
+def test_many_renders_keep_one_photo(browser, base):
+    pg = open_render(browser, base)
+    first = render(pg, image=IMGS[0], headline=HEADS[0])
+    for i in range(12):
+        assert render(pg, image=IMGS[i % 3], headline=HEADS[i % 3], template=["website", "webplain"][i % 2])["ok"]
+    pg.wait_for_timeout(600)                    # the app's history timer
+    held = pg.evaluate("document.getElementById('nc').contentWindow.__ncRenderAPI.held()")
+    assert held["photos"] == 1 and held["history"] <= 1, held      # history: only the fixed "start" entry
+    assert render(pg, image=IMGS[0], headline=HEADS[0])["jpegBase64"] == first["jpegBase64"]
+    pg.close()
