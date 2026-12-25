@@ -95,3 +95,33 @@ def test_touch_controls_and_wording(browser, url):
     g = app(browser, url, DESK, False)
     r = box(g, "#fitH"); assert 27 <= r[3] - r[1] <= 29 and "ล้อเมาส์" in g.inner_text("#hint") and g.locator("#dl .kb").is_visible()
     g.context.close()
+
+
+@pytest.mark.parametrize("width", [320, 390, 495, 820, 1440])
+def test_title_row_buttons(browser, url, width):
+    g = app(browser, url, (width, 844), width < 900)
+    i, s = box(g, "#specBtn"), box(g, "#prefsBtn")
+    r = box(g, "#resetApp"); assert 0 < i[0] - r[2] < 12 and box(g, ".brand h1")[2] < r[0]      # start over, info, settings
+    assert 0 < s[0] - i[2] < 12 and abs((i[1] + i[3]) - (s[1] + s[3])) < 4      # right next to it, same row
+    assert box(g, ".brand h1")[2] < i[0]
+    g.click("#specBtn"); g.wait_for_timeout(300); t = box(g, "#specTip")
+    assert t[0] >= 0 and t[2] <= width and "px" in g.inner_text("#specList")
+    assert not g.errs; g.context.close()
+
+
+@pytest.mark.parametrize("width", [320, 390, 495, 1440])
+def test_template_menu_full_size_and_scrolls(browser, url, width):
+    g = app(browser, url, (width, 844), width < 900)
+    full = g.evaluate("[...document.querySelectorAll('#modeTabs button')].map(b => [b.innerText.trim(), parseFloat(getComputedStyle(b).fontSize)])")
+    assert [t for t, _ in full] == ["Website", "ภาพข่าว", "Facebook", "Crop & Resize"] and all(s >= 14.5 for _, s in full)
+    more = g.evaluate("document.getElementById('modeTabs').scrollWidth > document.getElementById('modeTabs').clientWidth + 2")
+    assert more == (width < 600)
+    g.evaluate("setTimeout(() => document.querySelector('[data-mode=website]').click())"); g.wait_for_timeout(800)
+    assert g.is_visible("#tabsR") == more and g.is_hidden("#tabsL")
+    if more:
+        for _ in range(4):
+            if g.is_visible("#tabsR"): g.click("#tabsR"); g.wait_for_timeout(600)
+        assert g.is_hidden("#tabsR") and g.is_visible("#tabsL")              # the end: only "back" is left
+    g.click("[data-mode=cr]"); g.wait_for_timeout(700)
+    s, q = box(g, "[data-mode=cr]"), box(g, "#modeTabs"); assert s[0] >= q[0] - 1 and s[2] <= q[2] + 1
+    assert g.evaluate("document.documentElement.scrollWidth <= innerWidth") and not g.errs; g.context.close()

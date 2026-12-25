@@ -123,14 +123,14 @@ def test_version_and_hash(rpage):
 
 
 def test_app_unchanged(browser, base):
-    """index.html (with the Render API added) against index.pre.html (the version before): same screen, same file."""
+    """index.html (with the Render API added) against index.pre.html (the version before): same cover on screen, same file."""
     if not os.path.exists(os.path.join(ROOT, "index.pre.html")):
         pytest.skip("index.pre.html (pre-change copy) not present")
     out = []
     for page in ("index.pre.html", "index.html"):
         pg, ctx = app_pixels(browser, base, IMGS[0], HEADS[1], page)
         pg.evaluate("document.getElementById('verTxt').textContent = 'v'")   # the version number itself is meant to change
-        shot = hashlib.md5(pg.screenshot()).hexdigest()
+        shot = hashlib.md5(pg.locator("#cv").screenshot()).hexdigest()   # the cover itself; the menus have a new button since v1.18.0
         with pg.expect_download() as d:
             pg.click("#dl")
         data = open(d.value.path(), "rb").read()
