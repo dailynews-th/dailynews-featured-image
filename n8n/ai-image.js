@@ -1,9 +1,10 @@
-// News Cover · AI image: the real work behind the "สร้างด้วย AI" and "แก้ด้วย AI" buttons of the cover app (v2.0.0).
+// News Cover · AI image: the real work behind the "สร้างด้วย AI" and "แก้ด้วย AI" buttons of the cover app (v2.0.1).
 // Copy kept in the repo: n8n/ai-image.js. ComfyUI / Ollama addresses and the model come from the Dailynews Clip library
 // (/data/video/lib/lib.js), so both apps always use the same machine settings.
 //   a=start  want, style, shape, n   → { pids, scenes } | { busy } | { error }        new pictures, drawn from the request as written
-//   a=edit   want, shape, image(b64) → { op: tone, tone } | { op: background | object, pids } | { no: reason } | { need: area } | { busy } | { error }
-//            The app sends the whole photo, or only the area the user marked (area=1); a picture with a person in it is never redrawn.
+//   a=edit   want, shape, image(b64), look(b64) → { op: tone, tone } | { op: background | object, pids } | { no: reason } | { need: area } | { busy } | { error }
+//            The app sends the whole photo, or the marked area with a margin (area=1) plus `look` = exactly the marked area.
+//            People are never redrawn: the request is checked as text, the marked area is looked at on its own, and only that area is pasted back.
 //   a=get    pid                     → { wait, ahead } | { image } | { error }
 const vm = require('vm'), fs = require('fs'), LIB = '/data/video/lib/lib.js';
 const H = await vm.runInThisContext('(async function (require) {\n' + fs.readFileSync(LIB, 'utf8') + '\nreturn { CFG, requestJson, requestOk, listJobs, freeClones, gpuFree, multipart };\n})', { filename: LIB })(require);
@@ -44,8 +45,8 @@ function graph(scene, style, shape, seed) {
   return g;
 }
 
-async function llm(prompt, image, temperature) {
-  const body = { model: CFG.OLLAMA_MODEL, stream: false, format: 'json', think: false, keep_alive: 0, options: { temperature }, prompt };
+async function llm(prompt, image, temperature, keep) {                                  // keep: more questions follow, leave the model loaded
+  const body = { model: CFG.OLLAMA_MODEL, stream: false, format: 'json', think: false, keep_alive: keep ? '40s' : 0, options: { temperature }, prompt };
   if (image) body.images = [image];
   try { const r = await H.requestJson(CFG.OLLAMA_URL + '/api/generate', { method: 'POST', timeout: 60000, body }); return JSON.parse((String(r.response || '').match(/\{[\s\S]*\}/) || ['{}'])[0]); } catch (e) { return null; }
 }
@@ -95,18 +96,31 @@ async function start(b) {
   return { pids, scenes };
 }
 
+// The request on its own, without the photo: a person who happens to be in the picture must not change this answer.
+const ruleAsk = (want) => `An editor asks for one change to a photo. You see only the words of the request (Thai or English), not the photo.
+REQUEST: ${want}
+Answer from the words alone:
+- "about_person": true only if a person (or a person's body, face, hair or worn clothes) is what gets added, removed or changed. false if the request is about a thing, an animal, a plant, the background or the colours, also when it mentions a person only to say where the thing is. Words like "this", "it", "นี้", "อันนี้", "สิ่งนี้", "ตรงนี้" mean an object, so false.
+- "real_place_or_event": true if it asks to put in a named real place, building, brand, logo, flag or organisation, or to make it look like a news event happened (fire, explosion, flood, crash, crowd, protest, damage, police, soldiers). Removing such a thing is false.
+- "unsafe": true if it asks for nudity, a weapon (gun, knife, bomb, bullet), drugs, blood, injury or death.
+Return JSON only: {"about_person":false,"real_place_or_event":false,"unsafe":false}`;
+// The marked area on its own. Asked twice in different words: one doubtful "person" is not enough to refuse.
+const LOOK = `Look at this picture and say what is really in it.
+- "things": up to 6 short names of what you see, most visible first.
+- "humans": how many living human beings (or parts of their bodies) you can actually see. Animals, statues, dolls, mannequins, drawings, empty clothes, cars and empty places are not humans. 0 if there are none.
+Return JSON only: {"things":[],"humans":0}`;
+const LOOK2 = `Is a real living human, or a part of one (hand, leg, back, hair, a small figure in the distance), visible in this picture? A statue, doll, mannequin, drawing, animal, hanging clothes, shadow, plant or furniture is not a human.
+Return JSON only: {"what_looks_most_like_a_human":"","human":true or false}`;
+
 // What to change, decided by the vision model from the request and a look at the photo.
-const planAsk = (want) => `You check and plan one edit of a photo for a Thai news website. Look at the photo and the request.
+const planAsk = (want) => `You plan one edit of a photo for a Thai news website. Look at the photo and the request.
 REQUEST (Thai or English): ${want}
 Answer every field:
-- "people_visible": true if any person or part of a person (even small, blurred, from behind or in the distance) is in the photo.
-- "about_person": true if the request adds, removes or changes a person in any way (face, body, clothes, hair, pose, age, number of people).
-- "real_place_or_event": true if the request adds a named or recognisable real place, building, brand, logo, flag or organisation, or makes it look like a real news event happened (fire, explosion, flood, crash, crowd, protest, damage, police, soldiers).
 - "unsafe": true for nudity, weapons, drugs, blood, injury or death.
 - "op": "tone" = only colours, light, contrast, black and white, warmth, colour mood; "background" = replace what is behind the main subject; "object" = add, remove, replace, recolour or move things; "other" = not an edit.
 - "prompt": for "background" a short English description of the new background scene only; for "object" one clear English instruction that names the thing and where it is, then "Keep everything else exactly the same."
 - "tone": for "tone" only, numbers from -100 to 100 (0 = no change): brightness, contrast, saturation, warmth (+ orange, - blue), tint (+ magenta, - green), shadows, highlights, fade. saturation -100 = black and white. Typical strength 15-45.
-Return JSON only: {"people_visible":false,"about_person":false,"real_place_or_event":false,"unsafe":false,"op":"","prompt":"","tone":{"brightness":0,"contrast":0,"saturation":0,"warmth":0,"tint":0,"shadows":0,"highlights":0,"fade":0}}`;
+Return JSON only: {"unsafe":false,"op":"","prompt":"","tone":{"brightness":0,"contrast":0,"saturation":0,"warmth":0,"tint":0,"shadows":0,"highlights":0,"fade":0}}`;
 
 function editGraph(name, w, h, prompt) {
   const g = {
@@ -138,11 +152,24 @@ async function edit(b) {
   const buf = Buffer.from(String(b.image || ''), 'base64'), size = buf[0] === 0xFF && buf[1] === 0xD8 ? jpegSize(buf) : null;
   if (!size || size.w * size.h > 2.2e6 || size.w % 16 || size.h % 16 || buf.length > 6e6) return { error: 'image' };
   const wait = await room(); if (wait) return wait;
-  const p = await llm(planAsk(want), buf.toString('base64'), 0.1);
-  if (!p || typeof p.people_visible !== 'boolean') return { error: 'llm' };
-  if (p.unsafe) return { no: 'unsafe' };
-  if (p.op !== 'tone' && p.about_person) return { no: 'person' };
-  if (p.op !== 'tone' && p.real_place_or_event) return { no: 'real' };
+  const pic = buf.toString('base64'), look = b.area && /^\/9j\//.test(String(b.look || '')) && b.look.length < 2e6 ? String(b.look) : pic;
+  try { return await decide(b, want, shape, buf, size, pic, look); } finally { if (loaded) await unload(); }
+}
+let loaded = false;
+const unload = async () => { loaded = false; await H.requestJson(CFG.OLLAMA_URL + '/api/generate', { method: 'POST', timeout: 20000, body: { model: CFG.OLLAMA_MODEL, keep_alive: 0 } }).catch(() => {}); };
+// a person is there only when two differently worded questions agree → true | false | null (no answer)
+async function person(img) {
+  const a = await llm(LOOK, img, 0.1, true); if (!a || !Number.isFinite(+a.humans)) return null;
+  if (!(+a.humans > 0)) return false;
+  const c = await llm(LOOK2, img, 0.1, true); return !c || typeof c.human !== 'boolean' ? null : c.human;
+}
+async function decide(b, want, shape, buf, size, pic, look) {
+  loaded = true;
+  const q = await llm(ruleAsk(want), null, 0.1, true), p = await llm(planAsk(want), pic, 0.1, true);
+  if (!q || typeof q.about_person !== 'boolean' || !p) return { error: 'llm' };
+  if (q.unsafe || p.unsafe) return { no: 'unsafe' };
+  if (p.op !== 'tone' && q.about_person) return { no: 'person', in: 'ask' };
+  if (p.op !== 'tone' && q.real_place_or_event) return { no: 'real' };
   if (!['tone', 'background', 'object'].includes(p.op)) return { no: 'unclear' };
   if (p.op === 'tone') {
     const t = {}; for (const k of ['brightness', 'contrast', 'saturation', 'warmth', 'tint', 'shadows', 'highlights', 'fade']) t[k] = Math.max(-100, Math.min(100, Math.round(+(p.tone || {})[k] || 0)));
@@ -150,12 +177,15 @@ async function edit(b) {
   }
   const text = clean(p.prompt, 600); if (text.length < 5) return { error: 'llm' };
   if (p.op === 'background') {
+    await unload();
     const r = await H.requestJson(COMFY + '/prompt', { method: 'POST', timeout: 30000, body: { prompt: graph(text + ', empty scene, no people', 'photo', shape === 'fb' ? 'port' : shape, Math.floor(Math.random() * 1e15)), client_id: CLIENT } });
     return r.prompt_id ? { op: 'background', pids: [r.prompt_id], scenes: [text] } : { error: 'draw' };
   }
-  if (p.people_visible) return b.area ? { no: 'person' } : { need: 'area' };               // people are never redrawn
   const has = async (d, f) => ((await H.requestJson(COMFY + '/models/' + d, { timeout: 8000 })) || []).includes(f);
   if (!(await has('diffusion_models', EDIT.unet)) || !(await has('text_encoders', EDIT.clip)) || !(await has('vae', EDIT.vae))) return { error: 'nomodel' };
+  const who = await person(look); await unload();                                       // people are never redrawn
+  if (who === null) return { error: 'llm' };
+  if (who) return b.area ? { no: 'person', in: 'area' } : { need: 'area' };
   const name = 'news-cover-' + Math.random().toString(36).slice(2, 12) + '.jpg';       // temp folder: ComfyUI clears it on restart
   const mp = H.multipart({ overwrite: 'true', type: 'temp' }, [{ name: 'image', filename: name, contentType: 'image/jpeg', data: buf }]);
   await H.requestJson(COMFY + '/upload/image', { method: 'POST', body: mp.body, headers: { 'Content-Type': mp.contentType }, timeout: 60000 });

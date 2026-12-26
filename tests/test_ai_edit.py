@@ -71,6 +71,9 @@ def test_marked_area_only(browser, url):
     log = server(g, {"op": "object", "pids": [PID % 0], "scenes": ["x"]}, draw)
     fix(g, "ลบวงกลม", (0.1, 0.1, 0.3, 0.4)); g.wait_for_selector("#aiOk:not([hidden])", timeout=12000)
     assert log[0]["area"] == "1" and all(n % 16 == 0 for n in log[0]["im"].size) and log[0]["im"].size[0] * log[0]["im"].size[1] <= 1.3e6
+    # the person check gets exactly the box, without the margin that is sent for redrawing
+    look = Image.open(io.BytesIO(base64.b64decode(log[0]["look"])))
+    assert look.convert("RGB").size != log[0]["im"].size and abs(look.width / look.height - (0.2 * 16) / (0.3 * 9)) < 0.3, look.size
     g.click("#aiYes"); g.wait_for_timeout(900); b = cover(g)
     # redrawn inside the box, original pixels everywhere else (exactly, not just nearly)
     red = [p for p in b.getdata() if p[0] > 235 and p[1] < 25 and p[2] < 25]; share = len(red) / (b.width * b.height)
@@ -121,7 +124,7 @@ def test_whole_picture_scope(browser, url):
 
 def test_refusals_and_missing_model(browser, url):
     g = web(browser, url)
-    for ans, word in (({"no": "person"}, "ไม่แก้ตัวคน"), ({"no": "real"}, "สถานที่จริง"), ({"need": "area"}, "ลากกรอบ"), ({"error": "nomodel"}, "ยังไม่ได้ติดตั้ง")):
+    for ans, word in (({"no": "person", "in": "ask"}, "คำสั่งนี้เป็นการแก้ตัวคน"), ({"no": "person", "in": "area"}, "ในกรอบที่ลากมีคน"), ({"no": "real"}, "สถานที่จริง"), ({"need": "area"}, "ลากกรอบ"), ({"error": "nomodel"}, "ยังไม่ได้ติดตั้ง")):
         server(g, ans); fix(g, "ทดสอบ"); g.wait_for_timeout(500)
         assert word in g.inner_text("#aiSt") and g.is_hidden("#aiOk"), ans
         g.unroute("**/webhook/news-cover/ai"); g.click("#aiSheet [data-close]")
