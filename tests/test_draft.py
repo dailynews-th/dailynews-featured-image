@@ -5,6 +5,7 @@ from PIL import Image
 from test_ui import url, box, PHONE, DESK   # noqa: F401
 from test_ai_edit import cover, diff
 from test_rub import app, paper, paint
+from test_ui import tab  # noqa: F401
 
 HERE = os.path.dirname(os.path.abspath(__file__)); P0, P1, FACE = (os.path.join(HERE, "img", n) for n in ("p0.jpg", "p1.jpg", "face.jpg"))
 KEYS = """async () => { const db = await new Promise((r, j) => { const q = indexedDB.open('dn-cover-draft', 1); q.onsuccess = () => r(q.result); q.onerror = () => j(q.error); });
@@ -26,7 +27,7 @@ def again(g):
 @pytest.mark.parametrize("size,touch", [(DESK, False), (PHONE, True)])
 def test_work_comes_back_the_same(browser, url, size, touch):
     g = app(browser, url, size, touch); g.click("[data-mode=website]"); put(g, P0); put(g, P1); title(g, "ข่าวที่ทำค้างไว้"); g.evaluate("zoom.value = 60; zoom.dispatchEvent(new Event('input', { bubbles: true }))"); g.wait_for_timeout(600)
-    web = cover(g); g.click("[data-mode=facebook]"); title(g, "อีกพาดหัว"); g.wait_for_timeout(1900); fb = cover(g)
+    web = cover(g); tab(g, "facebook"); title(g, "อีกพาดหัว"); g.wait_for_timeout(1900); fb = cover(g)
     assert again(g) == ["beforeunload"] and g.is_visible("#draftSheet") and "2 รูป" in g.inner_text("#drWhat") and g.locator(".layer").count() == 0
     g.click("#drYes"); g.wait_for_selector("#draftSheet", state="hidden"); g.wait_for_timeout(900)
     assert g.locator(".layer").count() == 2 and g.input_value("#t2") == "อีกพาดหัว" and diff(cover(g), fb) < 0.3

@@ -1,4 +1,9 @@
 P = [
+["เปลี่ยนเป็น Facebook แบบที่ {r0}", "Changed to Facebook Design {r0}"],
+["แบบที่ {r0} → แบบที่ {r1}", "Design {r0} → Design {r1}"],
+["Facebook แบบที่ {r0}", "Facebook Design {r0}"],
+["แบบที่ {r0}", "Design {r0}"],
+["Facebook แบบที่ {r0} · {r1} รูป · {2}", "Facebook Design {r0} · {r1} photos · {2}"],
 ["ข้อความยาวเกินไป ตัวหนังสือเหลือแค่ {r0}% ดูบนมือถืออาจอ่านไม่ออก ลองตัดให้สั้นลง", "Too long: the letters are down to {r0}% and may be unreadable on a phone. Try a shorter text"],
 ["ลบข้อความทั้ง {r0} บรรทัดแล้ว กดย้อนกลับเพื่อเอาคืนได้", "Cleared all {r0} lines. Undo brings them back"],
 ["รูปนี้ถูกยืด {r0} เท่า อาจดูไม่คม", "This photo is stretched {r0}× and may look soft"],

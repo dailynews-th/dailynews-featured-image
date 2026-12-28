@@ -3,6 +3,7 @@ import base64, json, os
 import urllib.parse as up
 import pytest
 from test_ui import url, app, box, PHONE, SMALL, TABLET, DESK   # noqa: F401
+from test_ui import tab  # noqa: F401
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PIC = base64.b64encode(open(os.path.join(HERE, "img", "ai_web.jpg"), "rb").read()).decode()
@@ -30,7 +31,7 @@ def server(g, busy=0, wait=1, start_error=None, pic_error=None):
 def blank(browser, url, size, touch, mode="website"):
     c = browser.new_context(viewport={"width": size[0], "height": size[1]}, has_touch=touch, is_mobile=touch, service_workers="block", accept_downloads=True)
     g = c.new_page(); g.errs = []; g.on("pageerror", lambda e: g.errs.append(str(e)))
-    g.goto(url); g.wait_for_timeout(600); g.click(f"[data-mode={mode}]"); g.wait_for_timeout(300)
+    g.goto(url); g.wait_for_timeout(600); tab(g, mode); g.wait_for_timeout(300)
     return g
 
 

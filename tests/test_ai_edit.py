@@ -5,6 +5,7 @@ import pytest
 from PIL import Image, ImageDraw
 from test_ui import url, app, box, PHONE, TABLET, DESK   # noqa: F401
 from test_ai import jpg, PID
+from test_ui import tab  # noqa: F401
 
 
 def b64(im):
@@ -117,7 +118,7 @@ def test_whole_picture_scope(browser, url):
     g.click("#aiEdit"); g.click("#aiScope [data-v=all]"); g.fill("#aiWant", "เพิ่มกล่องเขียว"); g.click("#aiGo"); g.wait_for_selector("#aiOk:not([hidden])", timeout=12000); g.click("#aiYes"); g.wait_for_timeout(900)
     assert g.locator(".layer").count() == 3 and g.locator(".layer.off").count() == 2      # one finished photo, originals kept but hidden
     assert cover(g).getpixel((60, 60))[1] > 200
-    g.click("[data-mode=facebook]"); g.wait_for_timeout(600); assert g.locator(".layer.off").count() == 1      # not forced onto the other covers
+    tab(g, "facebook"); g.wait_for_timeout(600); assert g.locator(".layer.off").count() == 1      # not forced onto the other covers
     g.click("[data-mode=webplain]"); g.wait_for_timeout(500); g.click("#undoBtn"); g.wait_for_timeout(700); assert g.locator(".layer").count() == 2
     assert not g.errs; g.context.close()
 

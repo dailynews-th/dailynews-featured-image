@@ -12,6 +12,12 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
 
 
+def tab(g, m):
+    """press a template tab; Facebook also opens its design popup: close it, the design stays"""
+    g.click(f"[data-mode={m}]")
+    if m == "facebook": g.wait_for_selector("#fbSheet:not([hidden])"); g.keyboard.press("Escape")
+
+
 @pytest.fixture(scope="module")
 def url():
     s = socketserver.ThreadingTCPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
@@ -113,7 +119,7 @@ def test_title_row_buttons(browser, url, width):
 def test_template_menu_full_size_and_scrolls(browser, url, width):
     g = app(browser, url, (width, 844), width < 900)
     full = g.evaluate("[...document.querySelectorAll('#modeTabs button')].map(b => [b.innerText.trim(), parseFloat(getComputedStyle(b).fontSize)])")
-    assert [t for t, _ in full] == ["Website", "ภาพข่าว", "Facebook", "Crop & Resize"] and all(s >= 14.5 for _, s in full)
+    assert [t.split("\n")[0] for t, _ in full] == ["Website", "ภาพข่าว", "Facebook", "Crop & Resize"] and all(s >= 14.5 for _, s in full)
     more = g.evaluate("document.getElementById('modeTabs').scrollWidth > document.getElementById('modeTabs').clientWidth + 2")
     assert more == (width < 600)
     g.evaluate("setTimeout(() => document.querySelector('[data-mode=website]').click())"); g.wait_for_timeout(800)

@@ -1,6 +1,7 @@
 /* Kanit + IBM Plex Sans Thai, only the weights the app uses (SIL Open Font License 1.1, see OFL-*.txt).
    Bundled with the app so it looks the same everywhere and nothing loads from other servers. */
 @font-face{font-family:"Kanit";font-style:normal;font-weight:200;font-display:swap;src:url("Kanit-ExtraLight.ttf") format("truetype")}
+@font-face{font-family:"Kanit";font-style:normal;font-weight:300;font-display:swap;src:url("Kanit-Light.ttf") format("truetype")}
 @font-face{font-family:"Kanit";font-style:normal;font-weight:400;font-display:swap;src:url("Kanit-Regular.ttf") format("truetype")}
 @font-face{font-family:"Kanit";font-style:normal;font-weight:500;font-display:swap;src:url("Kanit-Medium.ttf") format("truetype")}
 @font-face{font-family:"Kanit";font-style:normal;font-weight:600;font-display:swap;src:url("Kanit-SemiBold.ttf") format("truetype")}

@@ -3,9 +3,9 @@
 const VERSION = new URL(self.location).searchParams.get("v") || "dev";
 const CACHE = "dn-cover-" + VERSION;
 const SHELL = ["./", "index.html", "manifest.webmanifest", "fonts/fonts.css",
-  "fonts/Kanit-ExtraLight.ttf", "fonts/Kanit-Regular.ttf", "fonts/Kanit-Medium.ttf", "fonts/Kanit-SemiBold.ttf",
+  "fonts/Kanit-ExtraLight.ttf", "fonts/Kanit-Light.ttf", "fonts/Kanit-Regular.ttf", "fonts/Kanit-Medium.ttf", "fonts/Kanit-SemiBold.ttf",
   "fonts/IBMPlexSansThai-Regular.ttf", "fonts/IBMPlexSansThai-Medium.ttf", "fonts/IBMPlexSansThai-SemiBold.ttf",
-  "overlay.png", "web_overlay.png", "web_line.png", "logo_white.png", "logo_pink.png", "line_white.png", "line_pink.png",
+  "overlay.png", "overlay2.png", "web_overlay.png", "web_line.png", "logo_white.png", "logo_pink.png", "line_white.png", "line_pink.png",
   "icons/icon-192.png", "icons/icon-512.png"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => Promise.all(SHELL.map(u => c.add(u).catch(() => {})))).then(() => self.skipWaiting()));

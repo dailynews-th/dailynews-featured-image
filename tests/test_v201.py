@@ -3,6 +3,7 @@ import pytest
 from PIL import Image, ImageChops, ImageDraw
 from test_ui import url, app, box, PHONE, TABLET, DESK   # noqa: F401
 from test_ai_edit import cover, diff
+from test_ui import tab  # noqa: F401
 
 GL = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]      # software WebGL: slow, but the real network runs
 
@@ -62,7 +63,7 @@ def test_large_photo_needs_no_sharpening(browser, url, tmp_path):
 def test_upload_button_is_the_main_one(browser, url, size, touch):
     c = browser.new_context(viewport={"width": size[0], "height": size[1]}, has_touch=touch, is_mobile=touch, service_workers="block"); g = c.new_page(); g.goto(url); g.wait_for_timeout(700)
     for m in ("website", "facebook"):
-        g.click(f"[data-mode={m}]"); g.wait_for_timeout(300); u, a, e = box(g, "#upBtn"), box(g, "#aiEmpty"), box(g, "#empty")
+        tab(g, m); g.wait_for_timeout(300); u, a, e = box(g, "#upBtn"), box(g, "#aiEmpty"), box(g, "#empty")
         assert u[3] - u[1] >= 43 and u[2] - u[0] >= a[2] - a[0] - 1 and (u[3] <= a[1] or u[2] <= a[0]) and u[0] >= e[0] and max(u[2], a[2]) <= e[2] and a[3] <= e[3] + 1, (u, a, e)
     with g.expect_file_chooser() as f: g.click("#upBtn")
     assert f.value.is_multiple()
@@ -94,4 +95,4 @@ def test_menu_follows_the_mouse(browser, url):
     on = lambda: g.get_attribute(".mode-tabs [aria-selected=true]", "data-mode"); first = on()
     l, t, r, b = box(g, "#modeTabs"); y = (t + b) / 2; g.mouse.move(l + 140, y); g.mouse.down(); g.mouse.move(l + 20, y, steps=8); g.mouse.up(); g.wait_for_timeout(500)
     assert g.evaluate("modeTabs.scrollLeft") > 60 and on() == first
-    g.click("[data-mode=facebook]"); assert on() == "facebook" and not g.errs; g.context.close()
+    tab(g, "facebook"); assert on() == "facebook" and not g.errs; g.context.close()

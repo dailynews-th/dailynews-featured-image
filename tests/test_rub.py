@@ -4,6 +4,7 @@ import pytest
 from PIL import Image, ImageDraw
 from test_ui import url, box, PHONE, TABLET, DESK   # noqa: F401
 from test_ai_edit import cover, diff
+from test_ui import tab  # noqa: F401
 
 FACE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "img", "face.jpg")                                   # NASA portrait of Eileen Collins, public domain
 
@@ -79,7 +80,7 @@ def test_two_fingers_zoom_not_paint(browser, url, tmp_path):
 def test_drop_sign_and_drop_anywhere(browser, url):
     g = app(browser, url, DESK, False); png = base64.b64encode(open(FACE.replace("face", "small"), "rb").read()).decode()
     for m in ("website", "facebook"):
-        g.click(f"[data-mode={m}]"); g.wait_for_timeout(200); e, d, a = box(g, "#empty"), box(g, "#dz"), box(g, "#aiEmpty"); assert g.is_visible("#dz") and d[1] >= e[1] and a[3] <= e[3] + 1
+        tab(g, m); g.wait_for_timeout(200); e, d, a = box(g, "#empty"), box(g, "#dz"), box(g, "#aiEmpty"); assert g.is_visible("#dz") and d[1] >= e[1] and a[3] <= e[3] + 1
     ev = """([t, s, sel]) => { const d = new DataTransfer(), b = Uint8Array.from(atob(s), c => c.charCodeAt(0)); d.items.add(new File([b], 'a.jpg', { type: 'image/jpeg' })); return document.querySelector(sel).dispatchEvent(new DragEvent(t, { dataTransfer: d, bubbles: true, cancelable: true })); }"""
     g.evaluate(ev, ["dragover", png, "#cv"]); assert g.is_visible("#dropMsg"); g.wait_for_timeout(600); assert g.is_hidden("#dropMsg")
     assert g.evaluate(ev, ["drop", png, "header, body"]) is False; g.wait_for_timeout(700)                        # missed the cover: still added, and the page does not leave
@@ -91,7 +92,7 @@ def test_drop_sign_and_drop_anywhere(browser, url):
 def test_empty_cover_is_tidy(browser, url, size, touch):
     g = app(browser, url, size, touch)
     for m in ("website", "webplain", "facebook", "cr"):
-        g.click(f"[data-mode={m}]"); g.wait_for_timeout(250); e, u, a = box(g, "#empty"), box(g, "#upBtn"), box(g, "#aiEmpty")
+        tab(g, m); g.wait_for_timeout(250); e, u, a = box(g, "#empty"), box(g, "#upBtn"), box(g, "#aiEmpty")
         top = box(g, "#dz")[1] if g.is_visible("#dz") else u[1]
         assert abs((u[3] - u[1]) - (a[3] - a[1])) < 1 and top >= e[1] + 4 and max(u[3], a[3]) <= e[3] - 4 and u[0] >= e[0] + 8 and max(u[2], a[2]) <= e[2] - 8, (m, e, u, a)      # a matching pair inside the frame
         assert abs((top - e[1]) - (e[3] - max(u[3], a[3]))) < 4, (m, top - e[1], e[3] - max(u[3], a[3]))      # centred

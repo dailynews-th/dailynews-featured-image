@@ -2,6 +2,7 @@
 import os, re
 import pytest
 from test_draft import app, url, DESK  # noqa: F401  (same helpers and local server)
+from test_ui import tab  # noqa: F401
 
 HERE = os.path.dirname(os.path.abspath(__file__)); P0, P1, FACE = (os.path.join(HERE, "img", n) for n in ("p0.jpg", "p1.jpg", "face.jpg"))
 HOOK = "\n  window.__t = { get reg() { return reg; }, get hist() { return hist; }, get hi() { return hi; }, get state() { return state; }, I18N };\n  const selLayer"
@@ -49,9 +50,9 @@ def test_a_photo_is_not_lost_when_another_platform_still_needs_it(browser, url):
     g = open_page(browser, url, hook=True)
     put(g, P0); g.click("[data-mode=website]"); g.wait_for_timeout(600)
     g.evaluate("document.activeElement.blur()"); g.keyboard.press("Delete"); g.wait_for_timeout(600); assert photos(g) == 0
-    g.click("[data-mode=facebook]"); g.wait_for_timeout(600); g.click("[data-mode=website]"); g.wait_for_timeout(600)
+    tab(g, "facebook"); g.wait_for_timeout(600); g.click("[data-mode=website]"); g.wait_for_timeout(600)
     g.keyboard.press("Control+z"); g.wait_for_timeout(500); assert photos(g) == 1
-    g.click("[data-mode=facebook]"); g.wait_for_timeout(600); assert photos(g) == 1 and not g.errs
+    tab(g, "facebook"); g.wait_for_timeout(600); assert photos(g) == 1 and not g.errs
 
 
 @pytest.mark.parametrize("opener,sheet", [("#aiOpen", "#aiSheet"), ("#galBtn", "#galSheet")])
@@ -79,7 +80,7 @@ def test_typing_inside_a_window_still_works(browser, url):
 @pytest.mark.parametrize("w,h", [(844, 390), (932, 430), (667, 375), (740, 360), (568, 320)])
 @pytest.mark.parametrize("mode", ["facebook", "website", "webplain", "cr"])
 def test_phone_held_sideways_shows_the_whole_cover(browser, url, w, h, mode):
-    g = open_page(browser, url, touch=True, w=w, h=h); g.click(f"[data-mode={mode}]"); g.wait_for_timeout(300); put(g, FACE)
+    g = open_page(browser, url, touch=True, w=w, h=h); tab(g, mode); g.wait_for_timeout(300); put(g, FACE)
     m = "(() => { const r = cv.getBoundingClientRect(), b = uiRail.getBoundingClientRect(), p = document.querySelector('.panel').getBoundingClientRect(); return { t: r.top, b: r.bottom, r: r.right, h: r.height, rail: b.top, panel: p.left, over: document.documentElement.scrollWidth - innerWidth }; })()"
     a = g.evaluate(m); assert a["over"] <= 0 and a["t"] >= 0 and a["b"] <= a["rail"] + 1 and a["r"] <= a["panel"] and a["h"] >= 90, a
     g.evaluate("scrollTo(0, 500)"); g.wait_for_timeout(200); a = g.evaluate(m); assert a["t"] >= 0 and a["b"] <= a["rail"] + 1, a
