@@ -1,10 +1,9 @@
+"""Put the English texts (en_static.py, en_pats.py) into src/index.src.html. Run it, then python3 build.py"""
 import json, re, sys
-sys.path.insert(0,'/home/claude/psb/i18n')
-import importlib, en_static, en_pats
-importlib.reload(en_static); importlib.reload(en_pats)
-p='/home/claude/psb/v2/index.src.html'; s=open(p).read()
-d=json.dumps(en_static.D, ensure_ascii=False, separators=(',',':'))
-pt=json.dumps(en_pats.P, ensure_ascii=False, separators=(',',':'))
-s=re.sub(r'/\*I18N:DICT\*/.*?/\*I18N:END\*/', lambda m:'/*I18N:DICT*/'+d+'/*I18N:END*/', s, count=1, flags=re.S)
-s=re.sub(r'/\*I18N:PATS\*/.*?/\*I18N:END\*/', lambda m:'/*I18N:PATS*/'+pt+'/*I18N:END*/', s, count=1, flags=re.S)
-open(p,'w').write(s); print('dict',len(en_static.D),'pats',len(en_pats.P))
+from pathlib import Path
+here = Path(__file__).resolve().parent; sys.path.insert(0, str(here))
+import en_pats, en_static
+p = here.parent.parent / "src" / "index.src.html"; s = p.read_text(encoding="utf-8")
+for tag, data in (("DICT", en_static.D), ("PATS", en_pats.P)):
+    s, n = re.subn(r"/\*I18N:%s\*/.*?/\*I18N:END\*/" % tag, lambda m: "/*I18N:%s*/%s/*I18N:END*/" % (tag, json.dumps(data, ensure_ascii=False, separators=(",", ":"))), s, count=1, flags=re.S); assert n == 1, tag
+p.write_text(s, encoding="utf-8"); print("dict", len(en_static.D), "patterns", len(en_pats.P))

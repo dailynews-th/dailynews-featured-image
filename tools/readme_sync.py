@@ -17,7 +17,7 @@ tm = re.search(r'const TEMPLATE_DATE = "([^"]+)"', src)
 tpl_date = tm.group(1) if tm else None
 block = src[src.index("const CHANGELOG = ["):]
 block = block[: block.index("\n  ];")]
-entries = re.findall(r'\{ v: "([^"]+)", date: "([^"]+)", items: \[(.*?)\]\}', block, re.S)
+entries = re.findall(r'\{ v: "([^"]+)", date: "([^"]+)", items: \[(.*?)\]\s*\}', block, re.S)
 
 lines = [f"> 📐 ใช้ Template อัปเดตล่าสุด เวอร์ชันวันที่ **{tpl_date}**", ""] if tpl_date else []
 for v, date, items in entries:
