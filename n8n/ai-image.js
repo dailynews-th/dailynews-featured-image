@@ -1,9 +1,10 @@
-// News Cover · AI image: the real work behind the "สร้างด้วย AI" and "แก้ด้วย AI" buttons of the cover app (v2.0.1).
+// News Cover · AI image: the real work behind the "สร้างด้วย AI" and "แก้ด้วย AI" buttons of the cover app (v2.1.1).
 // Copy kept in the repo: n8n/ai-image.js. ComfyUI / Ollama addresses and the model come from the Dailynews Clip library
 // (/data/video/lib/lib.js), so both apps always use the same machine settings.
 //   a=start  want, style, shape, n   → { pids, scenes } | { busy } | { error }        new pictures, drawn from the request as written
 //   a=edit   want, shape, image(b64), look(b64) → { op: tone, tone } | { op: background | object, pids } | { no: reason } | { need: area } | { busy } | { error }
 //            The app sends the whole photo, or the marked area with a margin (area=1) plus `look` = exactly the marked area.
+//            add=1: a new thing goes into the marked area; then the picture is exactly that area, without a margin.
 //            People are never redrawn: the request is checked as text, the marked area is looked at on its own, and only that area is pasted back.
 //   a=get    pid                     → { wait, ahead } | { image } | { error }
 const vm = require('vm'), fs = require('fs'), LIB = '/data/video/lib/lib.js';
@@ -175,7 +176,11 @@ async function decide(b, want, shape, buf, size, pic, look) {
     const t = {}; for (const k of ['brightness', 'contrast', 'saturation', 'warmth', 'tint', 'shadows', 'highlights', 'fade']) t[k] = Math.max(-100, Math.min(100, Math.round(+(p.tone || {})[k] || 0)));
     return Object.values(t).some(Boolean) ? { op: 'tone', tone: t } : { error: 'llm' };
   }
-  const text = clean(p.prompt, 600); if (text.length < 5) return { error: 'llm' };
+  let text = clean(p.prompt, 600); if (text.length < 5) return { error: 'llm' };
+  if (p.op === 'object') {                                                              // the model often forgets the last sentence; an added thing must fit inside the marked area
+    text = text.replace(/\s*keep everything else[^.]*\.?/gi, '').replace(/[.\s]*$/, '. ');
+    text += (b.area && b.add ? 'Place it in the middle of the picture, whole and not cut off by the edges. ' : '') + 'Keep everything else exactly the same.';
+  }
   if (p.op === 'background') {
     await unload();
     const r = await H.requestJson(COMFY + '/prompt', { method: 'POST', timeout: 30000, body: { prompt: graph(text + ', empty scene, no people', 'photo', shape === 'fb' ? 'port' : shape, Math.floor(Math.random() * 1e15)), client_id: CLIENT } });

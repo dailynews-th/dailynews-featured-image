@@ -1121,4 +1121,8 @@ D = {
 "แบบ": "Design",
 "พาดหัวหลักสองบรรทัดใช้ตัวหนังสือขนาดเท่ากัน ถ้าบรรทัดไหนยาวเกินกรอบจะย่อลงพร้อมกัน เว้นบรรทัดที่ 2 ว่างไว้ได้": "Both headline lines use the same size; if one is too long they shrink together. Line 2 can be left empty",
 "ข้อความที่ยาวเกินเส้นจะย่อลงเอง เว้นบรรทัดล่างว่างไว้ได้ พาดหัวจะเลื่อนลงมาแทน": "Text longer than the line shrinks to fit. The bottom line can be left empty; the headline then moves down",
+"**เพิ่มวัตถุด้วย AI แม่นขึ้น**: ถ้าสั่งเพิ่มของโดยยังไม่ได้ลากกรอบ แอปจะบอกให้ลากกรอบตรงที่ว่างที่จะวางก่อน ของนอกกรอบจะได้ไม่เปลี่ยน หรือเลือกแก้ทั้งภาพก็ได้ · ของที่เพิ่มจะอยู่กลางกรอบ ไม่ถูกตัดขอบ": "**Better at adding objects with AI**: if you ask to add something without marking a spot, the app asks you to drag a frame on an empty spot first so everything outside it stays the same. You can still edit the whole photo. The new object goes in the middle of the frame and is not cut off",
+"กำชับ AI ให้เก็บส่วนอื่นของภาพไว้เหมือนเดิมทุกครั้งที่เพิ่ม ลบ หรือเปลี่ยนวัตถุ": "The AI is now always told to leave the rest of the photo alone when adding, removing or changing objects",
+"ลากกรอบบนภาพตรงที่ว่างที่จะวางก่อน อย่าให้ทับของเดิม": "First drag a frame on an empty spot of the photo where it should go, clear of other things",
+"ไม่ลากกรอบ แก้ทั้งภาพ": "No frame, edit the whole photo",
 }
